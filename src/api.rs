@@ -680,6 +680,39 @@ async fn share(
     }
 }
 
+#[delete("/share/<segments..>")]
+async fn delete_share(
+    db: Connection<FileDb>,
+    db2: Connection<FileDb>,
+    segments: Segments<'_, rocket::http::uri::fmt::Path>,
+    token: Result<JWT, Status>,
+) -> ApiResult {
+    let token = token?;
+
+    let file_path = segments.to_path_buf(true).map_err(|_| Status::BadRequest)?;
+
+    let mut iter = file_path.iter();
+    let file_name = iter
+        .next()
+        .ok_or(Status::NotFound)?
+        .to_str()
+        .ok_or(Status::BadRequest)?;
+    let file_parts: Vec<&str> = file_name.split(".").collect();
+    let id = file_parts.iter().next().ok_or(Status::BadRequest)?;
+
+    if let Some(mirror_file) = MirrorFileInternal::load_by_id(db, &id).await {
+        println!("dupadupa {}", mirror_file.path);
+        if mirror_file.path.starts_with(&format!("/private/{}", &token.claims.sub)) || token.claims.perms == 0 {
+            delete_file(db2, &mirror_file.path.replacen("/", "", 1)).await;
+            Err(Status::NoContent)
+        } else {
+            Err(Status::Forbidden)
+        }
+    } else {
+        Err(Status::NotFound)
+    }
+}
+
 #[put("/<segments..>", data = "<name_req>")]
 async fn create_folder<'a>(
     segments: Segments<'_, rocket::http::uri::fmt::Path>,
@@ -1308,6 +1341,7 @@ pub fn build_api() -> AdHoc {
                     share_listing,
                     file_with_downloads,
                     share,
+                    delete_share,
                     delete_db,
                     rename_db,
                     upload_db,
