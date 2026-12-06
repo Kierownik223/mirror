@@ -26,7 +26,6 @@ static SHARED_ICONS: Lazy<HashMap<String, String>> = Lazy::new(crate::load_share
 #[derive(PartialOrd)]
 pub struct MirrorFileInternal {
     pub mirror_file: MirrorFile,
-    pub id: Option<String>,
     pub path: String,
 }
 
@@ -54,8 +53,8 @@ impl Default for MirrorFileInternal {
                 icon: "default".into(),
                 size: 0,
                 downloads: None,
+                share_id: None,
             },
-            id: None,
             path: "files/".into(),
         }
     }
@@ -95,8 +94,8 @@ impl MirrorFileInternal {
                 icon,
                 size: md.len(),
                 downloads,
+                share_id: id,
             },
-            id,
             path: path.display().to_string().replacen("files/", "/", 1),
         })
     }
@@ -148,8 +147,8 @@ impl MirrorFileInternal {
                 icon,
                 size: md.len(),
                 downloads,
+                share_id: Some(id),
             },
-            id: Some(id),
             path: path.display().to_string().replacen("files/", "/", 1),
         })
     }
@@ -191,15 +190,15 @@ impl MirrorFileInternal {
                 icon,
                 size: md.len(),
                 downloads,
+                share_id: Some(id.to_string()),
             },
-            id: Some(id.to_string()),
             path: file_path.display().to_string().replacen("files/", "/", 1),
         })
     }
 
     pub async fn add_download(&self, mut db: Connection<FileDb>) -> () {
         if let Err(error) = sqlx::query("INSERT INTO files (id, path, downloads) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE downloads = downloads + 1")
-            .bind(&self.id)
+            .bind(&self.mirror_file.share_id)
             .bind(&self.path)
             .execute(&mut **db)
             .await
@@ -228,7 +227,7 @@ impl MirrorFileInternal {
 
     #[allow(unused)] // Reserved for future use
     async fn share(&mut self, mut db: Connection<FileDb>) -> bool {
-        self.id = if let Ok(result) = sqlx::query("SELECT id FROM files WHERE path = ?")
+        self.mirror_file.share_id = if let Ok(result) = sqlx::query("SELECT id FROM files WHERE path = ?")
             .bind(&self.path)
             .fetch_one(&mut **db)
             .await
@@ -239,7 +238,7 @@ impl MirrorFileInternal {
         };
 
         if let Err(error) = sqlx::query("INSERT INTO files (id, path, downloads, shared) VALUES (?, ?, 0, 1) ON DUPLICATE KEY UPDATE downloads = downloads + 1")
-            .bind(&self.id)
+            .bind(&self.mirror_file.share_id)
             .bind(&self.path)
             .execute(&mut **db)
             .await
@@ -259,6 +258,7 @@ pub struct MirrorFile {
     pub icon: String,
     pub size: u64,
     pub downloads: Option<i32>,
+    pub share_id: Option<String>,
 }
 
 impl Eq for MirrorFile {}
@@ -283,6 +283,7 @@ impl Default for MirrorFile {
             icon: "default".into(),
             size: 0,
             downloads: None,
+            share_id: None,
         }
     }
 }
@@ -312,6 +313,7 @@ impl MirrorFile {
             icon,
             size: md.len(),
             downloads: None,
+            share_id: None,
         })
     }
 
@@ -325,6 +327,7 @@ impl MirrorFile {
             icon,
             size: 0,
             downloads: None,
+            share_id: None,
         }
     }
 
@@ -335,6 +338,7 @@ impl MirrorFile {
             icon: "folder".into(),
             size: 0,
             downloads: None,
+            share_id: None,
         }
     }
 

@@ -667,7 +667,7 @@ async fn share(
     };
 
     if let Some(mirror_file) = MirrorFileInternal::load_and_share(db, &path).await {
-        if let Some(id) = mirror_file.id {
+        if let Some(id) = mirror_file.mirror_file.share_id {
             Ok(ApiResponse::ShareResponse((
                 Status::Created,
                 Json(ApiShareResponse { id, ext }),
@@ -997,7 +997,7 @@ async fn perform_upload(
                     )
                     .await
                     {
-                        if let Some(id) = mirror_file.id {
+                        if let Some(id) = mirror_file.mirror_file.share_id {
                             uploaded_files[0].url = Some(format!("http://{}/share/{}", host.0, id));
                         }
                     }
@@ -1244,7 +1244,7 @@ async fn perform_upload_chunked(
             )
             .await
             {
-                if let Some(id) = mirror_file.id {
+                if let Some(id) = mirror_file.mirror_file.share_id {
                     return Ok(ApiResponse::UploadFiles(Json(vec![UploadFile {
                         name: file_name.clone(),
                         url: Some(format!("http://{}/share/{}", host.0, id)),
