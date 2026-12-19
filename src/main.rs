@@ -71,7 +71,7 @@ struct Disk {
 struct Sysinfo {
     total_mem: u64,
     used_mem: u64,
-    disks: Vec<Disk>,
+    disks: Option<Vec<Disk>>,
 }
 
 type FileSizes = Arc<RwLock<Vec<FileEntry>>>;

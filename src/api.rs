@@ -768,7 +768,7 @@ fn sysinfo(token: Result<JWT, Status>) -> ApiResult {
         return Err(Status::Forbidden);
     }
 
-    let mut sys = System::new_all();
+    let mut sys = System::new_all().map_err(|_| {Status::InternalServerError})?;
 
     sys.refresh_specifics(RefreshKind::without_processes(RefreshKind::without_cpu(
         RefreshKind::everything(),
@@ -776,20 +776,24 @@ fn sysinfo(token: Result<JWT, Status>) -> ApiResult {
 
     let total_mem = sys.total_memory();
     let used_mem = sys.used_memory();
-    let mut disks: Vec<Disk> = Vec::new();
-
-    let sys_disks = Disks::new_with_refreshed_list();
-    for disk in &sys_disks {
-        if disk.total_space() != 0 {
-            disks.push(Disk {
-                fs: disk.file_system().to_str().unwrap_or("unknown").to_string(),
-                used_space: disk.total_space() - disk.available_space(),
-                total_space: disk.total_space(),
-                mount_point: disk.mount_point().display().to_string(),
-            });
-        }
-    }
-
+    
+    let disks: Option<Vec<Disk>> = Disks::new_with_refreshed_list()
+        .ok()
+        .map(|d| { d
+            .iter()
+            .filter(|x| x.total_space() != 0)
+            .map(|x| {
+                let used_space = x.total_space() - x.available_space();
+                Disk {
+                    fs: x.file_system().to_str().unwrap_or("unknown").to_string(),
+                    used_space,
+                    total_space: x.total_space(),
+                    mount_point: x.mount_point().display().to_string(),
+                }
+            })
+        .collect()
+    });
+    
     Ok(ApiResponse::Sysinfo(Json(Sysinfo {
         total_mem: total_mem,
         used_mem: used_mem,

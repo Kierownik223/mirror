@@ -23,10 +23,6 @@ fn sysinfo(
     token: Result<JWT, Status>,
     settings: Settings<'_>,
 ) -> IndexResult {
-    if !::sysinfo::IS_SUPPORTED_SYSTEM {
-        return Err(Status::NotFound);
-    }
-
     let token = token?;
 
     if let Some(t) = token.token {
@@ -39,19 +35,22 @@ fn sysinfo(
 
     let strings = translations.get_translation(&lang.0);
 
-    let disks: Vec<Disk> = Disks::new_with_refreshed_list()
-        .iter()
-        .filter(|x| x.total_space() != 0)
-        .map(|x| {
-            let used_space = x.total_space() - x.available_space();
-            Disk {
-                fs: x.file_system().to_str().unwrap_or("unknown").to_string(),
-                used_space,
-                total_space: x.total_space(),
-                mount_point: x.mount_point().display().to_string(),
-            }
-        })
-        .collect();
+    let disks: Option<Vec<Disk>> = Disks::new_with_refreshed_list()
+        .ok()
+        .map(|d| { d
+            .iter()
+            .filter(|x| x.total_space() != 0)
+            .map(|x| {
+                let used_space = x.total_space() - x.available_space();
+                Disk {
+                    fs: x.file_system().to_str().unwrap_or("unknown").to_string(),
+                    used_space,
+                    total_space: x.total_space(),
+                    mount_point: x.mount_point().display().to_string(),
+                }
+            })
+        .collect()
+    });
 
     return Ok(IndexResponse::Template(Template::render(
         if settings.plain {
