@@ -701,7 +701,6 @@ async fn delete_share(
     let id = file_parts.iter().next().ok_or(Status::BadRequest)?;
 
     if let Some(mirror_file) = MirrorFileInternal::load_by_id(db, &id).await {
-        println!("dupadupa {}", mirror_file.path);
         if mirror_file.path.starts_with(&format!("/private/{}", &token.claims.sub)) || token.claims.perms == 0 {
             delete_file(db2, &mirror_file.path.replacen("/", "", 1)).await;
             Err(Status::NoContent)
@@ -900,7 +899,7 @@ async fn perform_upload(
         .unwrap_or((&user_path).into())
         .to_string();
 
-    let is_private = user_path.starts_with("private");
+    let is_private = user_path.starts_with("private") && !user_path.contains("..");
     if !is_private && token.claims.perms != 0 {
         return Err(Status::Forbidden);
     }
@@ -1132,7 +1131,7 @@ async fn perform_upload_chunked(
         .unwrap_or((&user_path).into())
         .to_string();
 
-    let is_private = user_path.starts_with("private");
+    let is_private = user_path.starts_with("private") && !user_path.contains("..");
     if !is_private && token.claims.perms != 0 {
         return Err(Status::Forbidden);
     }

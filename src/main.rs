@@ -1534,7 +1534,7 @@ async fn upload(
         user_path = "uploads".to_string();
     }
 
-    let is_private = user_path.starts_with("private");
+    let is_private = user_path.starts_with("private") && !user_path.contains("..");
     if !is_private && token.claims.perms != 0 {
         return Err(Status::Forbidden);
     }
